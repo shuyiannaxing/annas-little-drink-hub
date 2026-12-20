@@ -1,8 +1,3 @@
-
----
-import { recipes } from "../../data/recipes.js";
----
-
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -22,29 +17,101 @@ import { recipes } from "../../data/recipes.js";
         </p>
       </header>
 
-      <section class="recipe-grid">
-        {recipes.map((recipe) => (
-          <a class="recipe-card" href={`/recipes/${recipe.slug}`}>
-            <div class="image-wrap">
-              <img src={recipe.image} alt={recipe.title} />
-            </div>
-
-            <div class="card-info">
-              <div class="card-meta">
-                <span>{recipe.category}</span>
-                <span>{recipe.date}</span>
-              </div>
-
-              <h2>{recipe.title}</h2>
-              <p>{recipe.description}</p>
-              <span class="view-link">View recipe ↗</span>
-            </div>
-          </a>
-        ))}
+      <section class="recipe-grid" id="recipe-grid">
+        <p>Loading recipes...</p>
       </section>
     </main>
   </body>
 </html>
+
+
+<script>
+  import { supabase } from "../../lib/supabase.js";
+
+  const grid = document.querySelector("#recipe-grid");
+
+  async function loadRecipes() {
+    if (!grid) return;
+
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      grid.textContent = "Could not load recipes: " + error.message;
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      grid.textContent = "No recipes yet. Check back soon!";
+      return;
+    }
+
+    grid.replaceChildren();
+
+    data.forEach((recipe) => {
+      const card = document.createElement("a");
+      card.className = "recipe-card";
+
+      // Temporary link; we'll build the dynamic detail page next.
+      card.href = `/recipe/?slug=${encodeURIComponent(recipe.slug)}`;
+
+      const imageWrap = document.createElement("div");
+      imageWrap.className = "image-wrap";
+
+      const img = document.createElement("img");
+
+      img.src = recipe.image?.trim() || "";
+
+      console.log("Recipe being displayed:", {
+        id: recipe.id,
+        title: recipe.title,
+        slug: recipe.slug,
+        image: recipe.image
+      });
+      console.log("Image element source:", img.src);
+      img.alt = recipe.title || "Recipe image";
+
+      img.onerror = () => {
+        console.error("Image failed to load:", img.src);
+      };
+
+      imageWrap.append(img);
+
+      const info = document.createElement("div");
+      info.className = "card-info";
+
+      const meta = document.createElement("div");
+      meta.className = "card-meta";
+
+      const category = document.createElement("span");
+      category.textContent = recipe.category || "Other";
+
+      const date = document.createElement("span");
+      date.textContent = recipe.date || "";
+
+      meta.append(category, date);
+
+      const title = document.createElement("h2");
+      title.textContent = recipe.title;
+
+      const description = document.createElement("p");
+      description.textContent = recipe.description || "";
+
+      const view = document.createElement("span");
+      view.className = "view-link";
+      view.textContent = "View recipe ↗";
+
+      info.append(meta, title, description, view);
+      card.append(imageWrap, info);
+      grid.append(card);
+    });
+  }
+
+  loadRecipes();
+</script>
+
 
 <style>
   :global(body) {
@@ -90,41 +157,44 @@ import { recipes } from "../../data/recipes.js";
     line-height: 1.7;
   }
 
+
+/* Recipe grid */
   .recipe-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 36px 24px;
   }
 
-  .recipe-card {
+  /* Dynamically generated recipe cards */
+  :global(.recipe-card) {
     color: inherit;
     text-decoration: none;
     display: block;
   }
 
-  .image-wrap {
+  :global(.image-wrap) {
     width: 100%;
     aspect-ratio: 4 / 5;
     overflow: hidden;
     background: #e9e9df;
   }
 
-  .image-wrap img {
+  :global(.image-wrap img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
     transition: transform 0.4s ease;
   }
 
-  .recipe-card:hover img {
+  :global(.recipe-card:hover img) {
     transform: scale(1.04);
   }
 
-  .card-info {
+  :global(.card-info) {
     padding-top: 16px;
   }
 
-  .card-meta {
+  :global(.card-meta) {
     display: flex;
     justify-content: space-between;
     color: #8a8d82;
@@ -133,20 +203,20 @@ import { recipes } from "../../data/recipes.js";
     text-transform: uppercase;
   }
 
-  h2 {
+  :global(.card-info h2) {
     font-family: Georgia, serif;
     font-size: 23px;
     font-weight: normal;
     margin: 12px 0 8px;
   }
 
-  .card-info p {
+  :global(.card-info p) {
     color: #777c72;
     font-size: 13px;
     line-height: 1.6;
   }
 
-  .view-link {
+  :global(.view-link) {
     display: inline-block;
     margin-top: 8px;
     font-size: 12px;
@@ -163,6 +233,8 @@ import { recipes } from "../../data/recipes.js";
     .recipe-grid {
       grid-template-columns: 1fr;
     }
+  }
+
 
     .page {
       padding: 32px 22px 60px;

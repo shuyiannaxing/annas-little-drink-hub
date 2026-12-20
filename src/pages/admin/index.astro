@@ -1,0 +1,186 @@
+
+---
+import { supabase } from "../../lib/supabase.js";
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Admin | Anna's Little Drink Hub</title>
+  </head>
+
+  <body>
+    <main class="admin-container">
+      <a class="back-link" href="/">← Back to website</a>
+
+      <section class="login-card">
+        <p class="eyebrow">ANNA'S LITTLE DRINK HUB</p>
+        <h1>Welcome back.</h1>
+        <p class="description">
+          Sign in to manage your recipes, latte art, and café visits.
+        </p>
+
+        <form id="login-form">
+          <label for="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            placeholder="Your email address"
+            required
+          />
+
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            placeholder="Your password"
+            required
+          />
+
+          <button type="submit" id="login-button">Sign in</button>
+          <p id="message" role="status"></p>
+        </form>
+      </section>
+    </main>
+
+
+    <script>
+    import { supabase } from "../../lib/supabase.js";
+
+    const form = document.querySelector("#login-form");
+    const emailInput = document.querySelector("#email");
+    const passwordInput = document.querySelector("#password");
+    const button = document.querySelector("#login-button");
+    const message = document.querySelector("#message");
+
+    if (
+        form instanceof HTMLFormElement &&
+        emailInput instanceof HTMLInputElement &&
+        passwordInput instanceof HTMLInputElement &&
+        button instanceof HTMLButtonElement &&
+        message instanceof HTMLElement
+    ) {
+        form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const email = emailInput.value;
+        const password = passwordInput.value;
+
+        button.disabled = true;
+        button.textContent = "Signing in...";
+        message.textContent = "";
+
+        const { error } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+        });
+
+        if (error) {
+            message.textContent = error.message;
+            button.disabled = false;
+            button.textContent = "Sign in";
+            return;
+        }
+
+        message.textContent = "Signed in successfully!";
+        window.location.href = "/admin/dashboard";
+        });
+    }
+    </script>
+
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f8f7f2;
+        color: #383c32;
+        font-family: Arial, sans-serif;
+      }
+
+      .admin-container {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 60px 24px;
+      }
+
+      .back-link {
+        color: #829075;
+        text-decoration: none;
+        font-size: 13px;
+      }
+
+      .login-card {
+        margin-top: 90px;
+        background: white;
+        padding: 42px;
+        border: 1px solid #e8e7df;
+      }
+
+      .eyebrow {
+        color: #829075;
+        font-size: 11px;
+        letter-spacing: 2px;
+      }
+
+      h1 {
+        font-family: Georgia, serif;
+        font-weight: normal;
+        font-size: 36px;
+        margin-bottom: 12px;
+      }
+
+      .description {
+        color: #77796f;
+        font-size: 14px;
+        line-height: 1.7;
+        margin-bottom: 32px;
+      }
+
+      label {
+        display: block;
+        font-size: 13px;
+        margin: 18px 0 8px;
+      }
+
+      input {
+        width: 100%;
+        padding: 13px;
+        border: 1px solid #deded5;
+        background: #fcfcfa;
+        font-size: 14px;
+      }
+
+      button {
+        width: 100%;
+        margin-top: 26px;
+        padding: 14px;
+        border: none;
+        background: #829075;
+        color: white;
+        font-size: 14px;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      #message {
+        font-size: 13px;
+        margin-top: 16px;
+      }
+
+      @media (max-width: 500px) {
+        .login-card {
+          padding: 28px 22px;
+        }
+      }
+    </style>
+  </body>
+</html>

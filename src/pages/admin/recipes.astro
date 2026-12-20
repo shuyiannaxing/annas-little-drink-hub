@@ -1,0 +1,510 @@
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Manage Recipes | Anna's Little Drink Hub</title>
+  </head>
+
+  <body>
+    <main class="container">
+      <a href="/admin/dashboard" class="back">← Dashboard</a>
+
+      <header>
+        <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+        <h1>Recipe collection.</h1>
+        <p>Document your drink experiments, one recipe at a time.</p>
+      </header>
+
+      <section class="editor">
+        <div class="section-heading">
+          <h2 id="form-heading">Add a new recipe</h2>
+          <p>Fill in the details of your drink.</p>
+        </div>
+
+        <form id="recipe-form">
+          <label for="title">Recipe title *</label>
+          <input id="title" required placeholder="e.g. Iced Matcha Latte" />
+
+          <label for="slug">URL slug *</label>
+          <input id="slug" required placeholder="iced-matcha-latte" />
+
+          <label for="category">Category</label>
+          <select id="category">
+            <option value="Coffee">Coffee</option>
+            <option value="Matcha">Matcha</option>
+            <option value="Tea">Tea</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <label for="date">Date</label>
+          <input id="date" type="date" />
+
+          <label for="description">Short description</label>
+          <textarea id="description" rows="3"
+            placeholder="A little introduction to this drink..."></textarea>
+
+          <label for="image">Image URL</label>
+          <input id="image" type="url" placeholder="https://..." />
+
+          <label for="ingredients">Ingredients (one per line)</label>
+          <textarea id="ingredients" rows="5"
+            placeholder="2 tsp matcha&#10;60 ml warm water&#10;150 ml milk"></textarea>
+
+          <label for="method">Method (one step per line)</label>
+          <textarea id="method" rows="6"
+            placeholder="Sift the matcha...&#10;Whisk with warm water..."></textarea>
+
+          <label for="notes">Personal notes</label>
+          <textarea id="notes" rows="4"
+            placeholder="What worked? What would you change next time?"></textarea>
+
+          <div class="actions">
+            <button type="submit" id="save-button">Save recipe</button>
+            <button type="button" id="clear-button" class="secondary">
+              Clear form
+            </button>
+          </div>
+
+          <p id="message" role="status"></p>
+        </form>
+      </section>
+
+      <section class="saved">
+        <h2>Saved recipes</h2>
+        <p class="hint">Your existing and newly added recipes will appear here.</p>
+        <div id="recipe-list">
+          <p>Loading recipes...</p>
+        </div>
+      </section>
+
+      <footer>ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026</footer>
+    </main>
+
+
+    <script>
+    import { supabase } from "../../lib/supabase.js";
+
+    const form = document.querySelector("#recipe-form");
+    const titleInput = document.querySelector("#title");
+    const slugInput = document.querySelector("#slug");
+    const saveButton = document.querySelector("#save-button");
+    const clearButton = document.querySelector("#clear-button");
+    const message = document.querySelector("#message");
+    const heading = document.querySelector("#form-heading");
+    const recipeList = document.querySelector("#recipe-list");
+
+    let editingId: string | null = null;
+
+    function getValue(id: string): string {
+        const field = document.getElementById(id);
+
+        if (
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLTextAreaElement ||
+        field instanceof HTMLSelectElement
+        ) {
+        return field.value.trim();
+        }
+
+        return "";
+    }
+
+    function setFieldValue(id: string, value: string): void {
+        const field = document.getElementById(id);
+
+        if (
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLTextAreaElement ||
+        field instanceof HTMLSelectElement
+        ) {
+        field.value = value;
+        }
+    }
+
+    if (
+        titleInput instanceof HTMLInputElement &&
+        slugInput instanceof HTMLInputElement
+    ) {
+        titleInput.addEventListener("input", () => {
+        slugInput.value = titleInput.value
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
+        });
+    }
+
+    function resetForm(): void {
+        if (form instanceof HTMLFormElement) {
+        form.reset();
+        }
+
+        editingId = null;
+
+        if (saveButton instanceof HTMLButtonElement) {
+        saveButton.textContent = "Save recipe";
+        }
+
+        if (heading) {
+        heading.textContent = "Add a new recipe";
+        }
+
+        if (message) {
+        message.textContent = "";
+        }
+    }
+
+    if (clearButton instanceof HTMLButtonElement) {
+        clearButton.addEventListener("click", resetForm);
+    }
+
+    if (
+        form instanceof HTMLFormElement &&
+        saveButton instanceof HTMLButtonElement &&
+        message instanceof HTMLElement
+    ) {
+        form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const ingredients = getValue("ingredients")
+            .split("\n")
+            .map((item) => item.trim())
+            .filter(Boolean);
+
+        const method = getValue("method")
+            .split("\n")
+            .map((item) => item.trim())
+            .filter(Boolean);
+
+        const recipe = {
+            title: getValue("title"),
+            slug: getValue("slug"),
+            category: getValue("category"),
+            date: getValue("date") || null,
+            description: getValue("description"),
+            image: getValue("image"),
+            ingredients,
+            method,
+            notes: getValue("notes"),
+        };
+
+        if (!recipe.title || !recipe.slug) {
+            message.textContent = "Please enter a title and URL slug.";
+            return;
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = editingId ? "Updating..." : "Saving...";
+        message.textContent = "";
+
+        try {
+            const { error } = editingId
+            ? await supabase
+                .from("recipes")
+                .update(recipe)
+                .eq("id", editingId)
+            : await supabase
+                .from("recipes")
+                .insert(recipe);
+
+            if (error) {
+            message.textContent = error.message;
+            return;
+            }
+
+            message.textContent = editingId
+            ? "Recipe updated successfully!"
+            : "Recipe saved successfully!";
+
+            resetForm();
+            await loadRecipes();
+        } catch (error: unknown) {
+            message.textContent =
+            error instanceof Error ? error.message : String(error);
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = "Save recipe";
+        }
+        });
+    }
+
+    async function loadRecipes(): Promise<void> {
+        if (!(recipeList instanceof HTMLElement)) return;
+
+        recipeList.textContent = "Loading recipes...";
+
+        try {
+        const { data, error } = await supabase
+            .from("recipes")
+            .select("id, title, category, slug")
+            .order("created_at", { ascending: false });
+
+        if (error) {
+            recipeList.textContent = "Could not load recipes: " + error.message;
+            return;
+        }
+
+        if (!data || data.length === 0) {
+            recipeList.textContent = "No recipes yet. Add your first one above!";
+            return;
+        }
+
+        recipeList.replaceChildren();
+
+        data.forEach((recipe) => {
+            const item = document.createElement("article");
+            const recipeHeading = document.createElement("h3");
+            const detail = document.createElement("p");
+
+            recipeHeading.textContent = recipe.title;
+            detail.textContent =
+            `${recipe.category || "Uncategorized"} · /recipes/${recipe.slug}`;
+
+            const editButton = document.createElement("button");
+            editButton.textContent = "Edit";
+            editButton.className = "secondary";
+
+            editButton.addEventListener("click", async () => {
+            if (
+                !(saveButton instanceof HTMLButtonElement) ||
+                !(message instanceof HTMLElement)
+            ) return;
+
+            message.textContent = "Loading recipe...";
+
+            const { data, error } = await supabase
+                .from("recipes")
+                .select("*")
+                .eq("id", recipe.id)
+                .single();
+
+            if (error || !data) {
+                message.textContent =
+                error?.message || "Could not find this recipe.";
+                return;
+            }
+
+            editingId = data.id;
+
+            setFieldValue("title", data.title || "");
+            setFieldValue("slug", data.slug || "");
+            setFieldValue("category", data.category || "Other");
+            setFieldValue("date", data.date || "");
+            setFieldValue("description", data.description || "");
+            setFieldValue("image", data.image || "");
+            setFieldValue("ingredients", (data.ingredients || []).join("\n"));
+            setFieldValue("method", (data.method || []).join("\n"));
+            setFieldValue("notes", data.notes || "");
+
+            saveButton.textContent = "Update recipe";
+
+            if (heading) {
+                heading.textContent = "Edit recipe";
+            }
+
+            message.textContent = "Editing: " + data.title;
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            });
+
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "Delete";
+            deleteButton.className = "delete";
+
+            deleteButton.addEventListener("click", async () => {
+            if (!window.confirm(`Delete "${recipe.title}"?`)) return;
+
+            const { error } = await supabase
+                .from("recipes")
+                .delete()
+                .eq("id", recipe.id);
+
+            if (error) {
+                if (message) message.textContent = error.message;
+            } else {
+                if (message) message.textContent = "Recipe deleted.";
+
+                if (editingId === recipe.id) {
+                resetForm();
+                }
+
+                await loadRecipes();
+            }
+            });
+
+            item.append(recipeHeading, detail, editButton, deleteButton);
+            recipeList.append(item);
+        });
+        } catch (error: unknown) {
+        recipeList.textContent =
+            "Could not load recipes: " +
+            (error instanceof Error ? error.message : String(error));
+        }
+    }
+
+    loadRecipes();
+    </script>
+
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f8f7f2;
+        color: #383c32;
+        font-family: Arial, sans-serif;
+      }
+
+      .container {
+        max-width: 850px;
+        margin: auto;
+        padding: 45px 25px;
+      }
+
+      .back {
+        color: #829075;
+        text-decoration: none;
+        font-size: 13px;
+      }
+
+      header {
+        padding: 55px 0 35px;
+      }
+
+      .eyebrow {
+        color: #829075;
+        font-size: 11px;
+        letter-spacing: 2px;
+      }
+
+      h1, h2 {
+        font-family: Georgia, serif;
+        font-weight: normal;
+      }
+
+      h1 {
+        font-size: 42px;
+        margin: 12px 0;
+      }
+
+      header > p:last-child,
+      .hint,
+      .section-heading p {
+        color: #77796f;
+        font-size: 14px;
+      }
+
+      .editor, .saved {
+        background: white;
+        border: 1px solid #e8e7df;
+        padding: 35px;
+        margin-bottom: 25px;
+      }
+
+      h2 {
+        font-size: 27px;
+        margin-top: 0;
+      }
+
+      label {
+        display: block;
+        font-size: 13px;
+        margin: 22px 0 8px;
+      }
+
+      input, select, textarea {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #deded5;
+        background: #fcfcfa;
+        color: #383c32;
+        font: 14px Arial, sans-serif;
+      }
+
+      textarea {
+        resize: vertical;
+        line-height: 1.6;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 25px;
+      }
+
+      button {
+        padding: 13px 22px;
+        border: 1px solid #829075;
+        background: #829075;
+        color: white;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      button.secondary {
+        background: white;
+        color: #59644f;
+      }
+
+      #message {
+        font-size: 13px;
+        color: #59644f;
+      }
+
+      #recipe-list article {
+        padding: 15px 0;
+        border-bottom: 1px solid #e8e7df;
+      }
+
+      #recipe-list h3 {
+        font: normal 19px Georgia, serif;
+        margin: 0 0 6px;
+      }
+
+      #recipe-list p {
+        color: #77796f;
+        font-size: 12px;
+      }
+
+      #recipe-list button {
+        margin: 8px 8px 0 0;
+      }
+
+      #recipe-list button.delete {
+        background: white;
+        border-color: #b66c60;
+        color: #a45246;
+      }
+
+      footer {
+        margin-top: 65px;
+        text-align: center;
+        color: #929488;
+        font-size: 10px;
+        letter-spacing: 1px;
+      }
+
+      @media (max-width: 600px) {
+        .editor, .saved {
+          padding: 22px;
+        }
+
+        h1 {
+          font-size: 34px;
+        }
+
+        .actions {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </body>
+</html>

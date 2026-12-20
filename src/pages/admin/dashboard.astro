@@ -1,0 +1,209 @@
+
+---
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Dashboard | Anna's Little Drink Hub</title>
+  </head>
+
+  <body>
+    <main class="container">
+      <header>
+        <a href="/" class="brand">ANNA'S LITTLE DRINK HUB</a>
+        <button id="logout-button">Sign out</button>
+      </header>
+
+      <section class="intro">
+        <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+        <h1>Good to see you.</h1>
+        <p>What would you like to work on today?</p>
+      </section>
+
+      <section class="sections">
+        <a href="/admin/recipes" class="section-card">
+          <span class="number">01</span>
+          <h2>Recipes</h2>
+          <p>Add new drinks, update ingredients, and document your experiments.</p>
+          <span class="arrow">Explore recipes →</span>
+        </a>
+
+        <a href="/admin/latte-art" class="section-card">
+          <span class="number">02</span>
+          <h2>Latte Art</h2>
+          <p>Keep track of your practice sessions, patterns, and progress.</p>
+          <span class="arrow">Explore latte art →</span>
+        </a>
+
+        <a href="/admin/cafes" class="section-card">
+          <span class="number">03</span>
+          <h2>Café Hopping</h2>
+          <p>Save café visits, favorite orders, photos, and impressions.</p>
+          <span class="arrow">Explore café visits →</span>
+        </a>
+      </section>
+
+      <footer>
+        ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026
+      </footer>
+    </main>
+
+    <script>
+      import { supabase } from "../../lib/supabase.js";
+
+      const { data } = await supabase.auth.getSession();
+
+      if (!data.session) {
+        window.location.href = "/admin";
+      }
+
+      document.querySelector("#logout-button")?.addEventListener(
+        "click",
+        async () => {
+          await supabase.auth.signOut();
+          window.location.href = "/admin";
+        }
+      );
+    </script>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f8f7f2;
+        color: #383c32;
+        font-family: Arial, sans-serif;
+      }
+
+      .container {
+        max-width: 1100px;
+        margin: auto;
+        padding: 35px 30px;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 25px;
+        border-bottom: 1px solid #e5e5dc;
+      }
+
+      .brand {
+        color: #383c32;
+        text-decoration: none;
+        font-family: Georgia, serif;
+        letter-spacing: 1px;
+        font-size: 15px;
+      }
+
+      button {
+        background: transparent;
+        border: 1px solid #829075;
+        color: #59644f;
+        padding: 9px 16px;
+        cursor: pointer;
+      }
+
+      .intro {
+        padding: 85px 0 55px;
+      }
+
+      .eyebrow {
+        color: #829075;
+        font-size: 11px;
+        letter-spacing: 2px;
+      }
+
+      h1 {
+        font-family: Georgia, serif;
+        font-size: 44px;
+        font-weight: normal;
+        margin: 15px 0;
+      }
+
+      .intro > p:last-child {
+        color: #77796f;
+        font-size: 14px;
+      }
+
+      .sections {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+      }
+
+      .section-card {
+        display: flex;
+        flex-direction: column;
+        min-height: 260px;
+        padding: 30px;
+        background: #fff;
+        border: 1px solid #e8e7df;
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.2s, border-color 0.2s;
+      }
+
+      .section-card:hover {
+        transform: translateY(-4px);
+        border-color: #829075;
+      }
+
+      .number {
+        color: #829075;
+        font-size: 12px;
+        letter-spacing: 1px;
+      }
+
+      h2 {
+        font-family: Georgia, serif;
+        font-size: 27px;
+        font-weight: normal;
+        margin: 28px 0 10px;
+      }
+
+      .section-card p {
+        color: #77796f;
+        font-size: 13px;
+        line-height: 1.7;
+      }
+
+      .arrow {
+        margin-top: auto;
+        padding-top: 22px;
+        color: #829075;
+        font-size: 13px;
+      }
+
+      footer {
+        margin-top: 100px;
+        padding-top: 25px;
+        border-top: 1px solid #e5e5dc;
+        color: #929488;
+        font-size: 10px;
+        letter-spacing: 1.5px;
+        text-align: center;
+      }
+
+      @media (max-width: 750px) {
+        .sections {
+          grid-template-columns: 1fr;
+        }
+
+        .intro {
+          padding: 55px 0 35px;
+        }
+
+        h1 {
+          font-size: 36px;
+        }
+      }
+    </style>
+  </body>
+</html>

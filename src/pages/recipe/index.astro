@@ -1,0 +1,311 @@
+
+---
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Recipe | Anna's Little Drink Hub</title>
+  </head>
+
+  <body>
+    <main class="recipe-page">
+      <a href="/recipes/" class="back-link">← Back to recipes</a>
+
+      <div id="recipe-content">
+        <p>Loading recipe...</p>
+      </div>
+    </main>
+  </body>
+</html>
+
+<script>
+  import { supabase } from "../../lib/supabase.js";
+
+  const content = document.querySelector("#recipe-content");
+
+if (!content) {
+    throw new Error("Recipe content container not found.");
+    }
+
+  const params = new URLSearchParams(window.location.search);
+  const slug = params.get("slug");
+
+  async function loadRecipe() {
+    if (!content) return;
+    if (!slug) {
+      content.textContent = "No recipe was specified.";
+      return;
+    }
+
+    const { data: recipe, error } = await supabase
+      .from("recipes")
+      .select("*")
+      .eq("slug", slug)
+      .single();
+
+    if (error || !recipe) {
+      content.textContent = "Sorry, we couldn't find this recipe.";
+      console.error(error);
+      return;
+    }
+
+    const wrapper = document.createElement("article");
+    wrapper.className = "recipe-detail";
+
+    const title = document.createElement("h1");
+    title.textContent = recipe.title;
+
+    const meta = document.createElement("p");
+    meta.className = "recipe-meta";
+    meta.textContent = [recipe.category, recipe.date]
+      .filter(Boolean)
+      .join(" · ");
+
+    const description = document.createElement("p");
+    description.className = "recipe-description";
+    description.textContent = recipe.description || "";
+
+    wrapper.append(title, meta);
+
+    const layout = document.createElement("div");
+    layout.className = "recipe-layout";
+
+    const info = document.createElement("div");
+    info.className = "recipe-info";
+
+    info.append(description);
+
+    if (recipe.image) {
+    const img = document.createElement("img");
+    img.src = recipe.image;
+    img.alt = recipe.title;
+    img.className = "recipe-hero";
+    layout.append(img);
+    }
+
+    layout.append(info);
+    wrapper.append(layout);
+
+    function addSection(heading: string, items: string[] = []) {
+      if (!items || items.length === 0) return;
+
+      const section = document.createElement("section");
+      const h2 = document.createElement("h2");
+      h2.textContent = heading;
+
+      const list = document.createElement("ul");
+
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        list.append(li);
+      });
+
+      section.append(h2, list);
+      info.append(section);
+    }
+
+    addSection("Ingredients", recipe.ingredients);
+    addSection("Method", recipe.method);
+
+    if (recipe.notes) {
+      const notes = document.createElement("section");
+      const h2 = document.createElement("h2");
+      h2.textContent = "Notes";
+      const p = document.createElement("p");
+      p.textContent = recipe.notes;
+      notes.append(h2, p);
+      info.append(notes);
+    }
+
+    content.replaceChildren(wrapper);
+  }
+
+  loadRecipe();
+</script>
+
+<style>
+    :global(.recipe-layout) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 75px;
+    align-items: start;
+    width: 100%;
+    margin-top: 35px;
+    }
+
+    :global(.recipe-layout .recipe-hero) {
+    grid-column: auto;
+    width: 100%;
+    height: 560px;
+    object-fit: cover;
+    border-radius: 4px;
+    margin: 0;
+    }
+
+    :global(.recipe-info) {
+    min-width: 0;
+    }
+
+    :global(.recipe-info section:first-child) {
+    margin-top: 0;
+    }
+
+    @media (max-width: 700px) {
+    :global(.recipe-layout) {
+        grid-template-columns: 1fr;
+        gap: 25px;
+        grid-column: 1 / -1;
+    }
+
+    :global(.recipe-hero) {
+        height: 350px;
+    }
+    }
+    body {
+    margin: 0;
+    background: #f8f7f2;
+    color: #37382f;
+    font-family: Georgia, serif;
+    }
+
+    .recipe-page {
+    width: calc(100% - 120px);
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 45px 0 100px;
+    box-sizing: border-box;
+    }
+
+    .back-link {
+    display: inline-block;
+    color: #78836e;
+    text-decoration: none;
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    transition: color 0.2s ease;
+    }
+
+    .back-link:hover {
+    color: #414c39;
+    }
+
+    :global(.recipe-detail) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 55px;
+    margin-top: 55px;
+    }
+
+    :global(.recipe-detail h1),
+    :global(.recipe-meta),
+    :global(.recipe-description),
+    :global(.recipe-hero) {
+    grid-column: 1 / -1;
+    }
+
+    :global(.recipe-detail h1) {
+    font-size: clamp(36px, 5vw, 54px);
+    font-weight: normal;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    margin: 0 0 14px;
+    color: #414337;
+    }
+
+    :global(.recipe-meta) {
+    color: #89917e;
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    margin: 0 0 25px;
+    }
+
+    :global(.recipe-description) {
+    max-width: 720px;
+    font-size: 18px;
+    line-height: 1.85;
+    color: #65675b;
+    margin: 0 0 30px;
+    }
+
+    :global(.recipe-hero) {
+    width: 100%;
+    height: 440px;
+    object-fit: cover;
+    border-radius: 3px;
+    margin: 0 0 25px;
+    }
+
+    :global(.recipe-detail section) {
+    margin-top: 35px;
+    min-width: 0;
+    }
+
+    :global(.recipe-detail h2) {
+    font-size: 23px;
+    font-weight: normal;
+    color: #59664f;
+    margin: 0 0 20px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid #d9ddd1;
+    }
+
+    :global(.recipe-detail ul) {
+    padding-left: 20px;
+    margin: 0;
+    }
+
+    :global(.recipe-detail li),
+    :global(.recipe-detail section p) {
+    font-size: 15px;
+    line-height: 2;
+    color: #55574e;
+    padding-left: 4px;
+    }
+
+    :global(.recipe-detail li) {
+    margin-bottom: 5px;
+    }
+
+    :global(.recipe-detail section:last-child) {
+    grid-column: 1 / -1;
+    padding-top: 10px;
+    }
+
+    @media (max-width: 700px) {
+    .recipe-page {
+        padding: 30px 20px 70px;
+    }
+
+    :global(.recipe-detail) {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        margin-top: 38px;
+    }
+
+    :global(.recipe-detail h1),
+    :global(.recipe-meta),
+    :global(.recipe-description),
+    :global(.recipe-hero),
+    :global(.recipe-detail section),
+    :global(.recipe-detail section:last-child) {
+        grid-column: 1;
+    }
+
+    :global(.recipe-hero) {
+        height: 300px;
+    }
+
+    :global(.recipe-detail section) {
+        margin-top: 25px;
+    }
+    }
+
+
+</style>
