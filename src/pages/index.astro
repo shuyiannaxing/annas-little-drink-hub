@@ -1,0 +1,243 @@
+
+---
+const collections = [
+  {
+    number: "01",
+    title: "Recipe Testing",
+    description: "Recipes, ingredients, experiments & tasting notes.",
+    image: "https://images.unsplash.com/photo-1515823064-d6e0c04616a7?w=1200",
+    link: "/recipes"
+  },
+  {
+    number: "02",
+    title: "Latte Art",
+    description: "Practicing, pouring, and documenting progress.",
+    image: "https://images.unsplash.com/photo-1534778101976-62847782c213?w=1200",
+    link: "/latte-art"
+  },
+  {
+    number: "03",
+    title: "Café Hopping",
+    description: "Little cafés, interesting drinks, and places worth remembering.",
+    image: "https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=1200",
+    link: "/cafes"
+  }
+];
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Anna's Little Drink Hub</title>
+  <meta name="description" content="A Hobbyist Barista's Digital Documentation" />
+</head>
+
+<body>
+  <header>
+    <a class="logo" href="/">Anna's Little Drink Hub<span>.</span></a>
+    <nav>
+      <a href="/recipes">Recipes</a>
+      <a href="/latte-art">Latte Art</a>
+      <a href="/cafes">Café Hopping</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p class="eyebrow">MY LITTLE COLLECTION · EST. 2026</p>
+      <h1>A Hobbyist Barista's Digital Documentation.</h1>
+    </section>
+
+    <section class="collections">
+      {collections.map((item) => (
+        <a class="collection-card" href={item.link}>
+          <div class="image-container">
+            <img src={item.image} alt={item.title} />
+            <span class="number">{item.number}</span>
+          </div>
+          <div class="card-info">
+            <div>
+              <h2>{item.title}</h2>
+              <p>{item.description}</p>
+            </div>
+            <span class="arrow">↗</span>
+          </div>
+        </a>
+      ))}
+    </section>
+  </main>
+
+  <footer>
+    ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026
+  </footer>
+</body>
+</html>
+
+<style>
+  :global(*) {
+    box-sizing: border-box;
+  }
+
+  :global(body) {
+    margin: 0;
+    background: #f8f7f2;
+    color: #383c32;
+    font-family: Arial, sans-serif;
+  }
+
+  header {
+    padding: 25px 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #e8e6dd;
+  }
+
+  .logo {
+    font-family: Georgia, serif;
+    font-size: 21px;
+    color: #424a3b;
+    text-decoration: none;
+  }
+
+  .logo span {
+    color: #879477;
+  }
+
+  nav {
+    display: flex;
+    gap: 30px;
+  }
+
+  nav a {
+    color: #626657;
+    text-decoration: none;
+    font-size: 13px;
+  }
+
+  nav a:hover {
+    color: #879477;
+  }
+
+  main {
+    max-width: 1200px;
+    margin: auto;
+    padding: 0 7%;
+  }
+
+  .intro {
+    padding: 65px 0 40px;
+    max-width: 650px;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #829075;
+    font-weight: 600;
+  }
+
+  h1, h2 {
+    font-family: Georgia, serif;
+    font-weight: 400;
+  }
+
+  h1 {
+    font-size: clamp(34px, 4vw, 48px);
+    line-height: 1.2;
+    margin-top: 18px;
+  }
+
+  .collections {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+    padding-bottom: 90px;
+  }
+
+  .collection-card {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .image-container {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .image-container img {
+    width: 100%;
+    height: 350px;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+  }
+
+  .collection-card:hover img {
+    transform: scale(1.035);
+  }
+
+  .number {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: #f8f7f2;
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .card-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 15px;
+  }
+
+  h2 {
+    font-size: 23px;
+    margin: 0 0 8px;
+  }
+
+  .card-info p {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #77786e;
+  }
+
+  .arrow {
+    font-size: 20px;
+    color: #829075;
+  }
+
+  footer {
+    text-align: center;
+    padding: 30px;
+    border-top: 1px solid #e8e6dd;
+    color: #929287;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  @media (max-width: 750px) {
+    header {
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    nav {
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .collections {
+      grid-template-columns: 1fr;
+      gap: 35px;
+    }
+
+    .image-container img {
+      height: 300px;
+    }
+  }
+</style>
