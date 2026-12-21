@@ -1,0 +1,637 @@
+
+---
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Manage Latte Art | Anna's Little Drink Hub</title>
+  </head>
+
+  <body>
+    <main class="container">
+      <a href="/admin/dashboard" class="back">← Dashboard</a>
+      <a href="/admin/latte-art-categories" class="back category-link">
+        Manage categories →
+      </a>
+
+      <header>
+        <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+        <h1>Latte art journal.</h1>
+        <p>Document your progress, one pour at a time.</p>
+      </header>
+
+      <section class="editor">
+        <div class="section-heading">
+          <h2 id="form-heading">Add a practice entry</h2>
+          <p>Record a new attempt in one of your categories.</p>
+        </div>
+
+        <form id="latte-form">
+          <label for="category_id">Category *</label>
+          <select id="category_id" required>
+            <option value="">Loading categories...</option>
+          </select>
+
+          <p class="hint">
+            Need a new category?
+            <a href="/admin/latte-art-categories">Create one here.</a>
+          </p>
+
+          <label for="title">Entry title *</label>
+          <input
+            id="title"
+            required
+            placeholder="e.g. First attempt"
+          />
+
+          <label for="date">Practice date *</label>
+          <input id="date" type="date" required />
+
+          <label for="pattern">Pattern</label>
+          <input
+            id="pattern"
+            placeholder="e.g. Heart, Rosetta, Tulip"
+          />
+
+          <label for="image_urls">Image URLs (one per line)</label>
+          <textarea
+            id="image_urls"
+            rows="4"
+            placeholder="https://example.com/photo1.jpg&#10;https://example.com/photo2.jpg"
+          ></textarea>
+
+          <label for="caption">Practice notes</label>
+          <textarea
+            id="caption"
+            rows="4"
+            placeholder="What did you notice? What worked? What would you like to improve?"
+          ></textarea>
+
+          <div class="actions">
+            <button type="submit" id="save-button">
+              Save entry
+            </button>
+            <button
+              type="button"
+              id="clear-button"
+              class="secondary"
+            >
+              Clear form
+            </button>
+          </div>
+
+          <p id="message" role="status"></p>
+        </form>
+      </section>
+
+      <section class="saved">
+        <h2>Saved practice entries</h2>
+        <p class="hint">
+          Your entries are now grouped by category.
+        </p>
+        <div id="entry-list">
+          <p>Loading entries...</p>
+        </div>
+      </section>
+
+      <footer>
+        ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026
+      </footer>
+    </main>
+
+    <script>
+      import { supabase } from "../../lib/supabase.js";
+
+      const form = document.querySelector("#latte-form");
+      const saveButton = document.querySelector("#save-button");
+      const clearButton = document.querySelector("#clear-button");
+      const message = document.querySelector("#message");
+      const heading = document.querySelector("#form-heading");
+      const entryList = document.querySelector("#entry-list");
+      const categorySelect = document.querySelector("#category_id");
+
+      let editingId = null;
+      let categories = [];
+
+      function getValue(id) {
+        const field = document.getElementById(id);
+        return field ? field.value.trim() : "";
+      }
+
+      function setFieldValue(id, value) {
+        const field = document.getElementById(id);
+        if (field) field.value = value ?? "";
+      }
+
+      function resetForm() {
+        form.reset();
+        editingId = null;
+        saveButton.textContent = "Save entry";
+        heading.textContent = "Add a practice entry";
+        message.textContent = "";
+      }
+
+      clearButton.addEventListener("click", resetForm);
+
+      async function loadCategories() {
+        const { data, error } = await supabase
+          .from("latte_art_categories")
+          .select("id, title, slug")
+          .order("display_order", { ascending: true })
+          .order("created_at", { ascending: true });
+
+        if (error) {
+          categorySelect.innerHTML =
+            '<option value="">Could not load categories</option>';
+          message.textContent =
+            "Could not load categories: " + error.message;
+          return false;
+        }
+
+        categories = data || [];
+
+        categorySelect.replaceChildren();
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select a category";
+        categorySelect.append(placeholder);
+
+        categories.forEach((category) => {
+          const option = document.createElement("option");
+          option.value = category.id;
+          option.textContent = category.title;
+          categorySelect.append(option);
+        });
+
+        if (categories.length === 0) {
+          placeholder.textContent = "Create a category first";
+          categorySelect.disabled = true;
+          saveButton.disabled = true;
+          message.textContent =
+            "You need to create a category before adding practice entries.";
+          return false;
+        }
+
+        categorySelect.disabled = false;
+        saveButton.disabled = false;
+        return true;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const { data: { user }, error: authError } =
+          await supabase.auth.getUser();
+
+        if (authError || !user) {
+          message.textContent =
+            "Please sign in before saving a practice entry.";
+          return;
+        }
+
+        const categoryId = getValue("category_id");
+        const selectedCategory = categories.find(
+          (category) => category.id === categoryId
+        );
+
+        if (!selectedCategory) {
+          message.textContent = "Please select a valid category.";
+          return;
+        }
+
+        const entry = {
+          user_id: user.id,
+          category_id: categoryId,
+
+          // Keep the legacy topic value for compatibility.
+          topic: selectedCategory.title,
+
+          title: getValue("title"),
+          date: getValue("date"),
+          pattern: getValue("pattern") || null,
+          image_urls: getValue("image_urls")
+            .split("\n")
+            .map((url) => url.trim())
+            .filter(Boolean),
+          caption: getValue("caption") || null,
+        };
+
+        if (!entry.title || !entry.date) {
+          message.textContent =
+            "Please enter an entry title and practice date.";
+          return;
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = editingId
+          ? "Updating..."
+          : "Saving...";
+
+        message.textContent = "";
+
+        try {
+          const { error } = editingId
+            ? await supabase
+                .from("latte_art_entries")
+                .update(entry)
+                .eq("id", editingId)
+            : await supabase
+                .from("latte_art_entries")
+                .insert(entry);
+
+          if (error) {
+            message.textContent = error.message;
+            return;
+          }
+
+          message.textContent = editingId
+            ? "Entry updated successfully!"
+            : "Entry saved successfully!";
+
+          resetForm();
+          await loadEntries();
+
+        } catch (error) {
+          message.textContent = error.message || String(error);
+
+        } finally {
+          saveButton.disabled = false;
+          saveButton.textContent = "Save entry";
+        }
+      });
+
+      async function loadEntries() {
+        entryList.textContent = "Loading entries...";
+
+        try {
+          const { data, error } = await supabase
+            .from("latte_art_entries")
+            .select("*")
+            .order("date", { ascending: false });
+
+          if (error) {
+            entryList.textContent =
+              "Could not load entries: " + error.message;
+            return;
+          }
+
+          if (!data || data.length === 0) {
+            entryList.textContent =
+              "No practice entries yet. Add your first one above!";
+            return;
+          }
+
+          entryList.replaceChildren();
+
+          const grouped = {};
+
+          data.forEach((entry) => {
+            const category = categories.find(
+              (item) => item.id === entry.category_id
+            );
+
+            const categoryName =
+              category?.title || entry.topic || "Uncategorized";
+
+            if (!grouped[categoryName]) {
+              grouped[categoryName] = [];
+            }
+
+            grouped[categoryName].push(entry);
+          });
+
+          Object.entries(grouped).forEach(([categoryName, entries]) => {
+            const section = document.createElement("section");
+            section.className = "topic-group";
+
+            const categoryHeading = document.createElement("h3");
+            categoryHeading.textContent = categoryName;
+            section.append(categoryHeading);
+
+            entries.forEach((entry) => {
+              const item = document.createElement("article");
+              item.className = "entry-item";
+
+              const title = document.createElement("h4");
+              title.textContent = entry.title;
+
+              const detail = document.createElement("p");
+              detail.textContent =
+                `${entry.date} · ${entry.pattern || "Practice"}`;
+
+              const caption = document.createElement("p");
+              caption.textContent = entry.caption || "";
+
+              const images = document.createElement("div");
+              images.className = "entry-images";
+
+              (entry.image_urls || []).forEach((url) => {
+                const image = document.createElement("img");
+                image.src = url;
+                image.alt = entry.title;
+                images.append(image);
+              });
+
+              const editButton = document.createElement("button");
+              editButton.type = "button";
+              editButton.textContent = "Edit";
+              editButton.className = "secondary";
+
+              editButton.addEventListener("click", () => {
+                editingId = entry.id;
+
+                setFieldValue("category_id", entry.category_id);
+                setFieldValue("title", entry.title);
+                setFieldValue("date", entry.date);
+                setFieldValue("pattern", entry.pattern);
+                setFieldValue(
+                  "image_urls",
+                  (entry.image_urls || []).join("\n")
+                );
+                setFieldValue("caption", entry.caption);
+
+                saveButton.textContent = "Update entry";
+                heading.textContent = "Edit practice entry";
+                message.textContent = "Editing: " + entry.title;
+
+                window.scrollTo({
+                  top: 0,
+                  behavior: "smooth"
+                });
+              });
+
+              const deleteButton = document.createElement("button");
+              deleteButton.type = "button";
+              deleteButton.textContent = "Delete";
+              deleteButton.className = "delete";
+
+              deleteButton.addEventListener("click", async () => {
+                if (!window.confirm(`Delete "${entry.title}"?`)) return;
+
+                const { error } = await supabase
+                  .from("latte_art_entries")
+                  .delete()
+                  .eq("id", entry.id);
+
+                if (error) {
+                  message.textContent = error.message;
+                  return;
+                }
+
+                if (editingId === entry.id) {
+                  resetForm();
+                }
+
+                message.textContent = "Entry deleted.";
+                await loadEntries();
+              });
+
+              item.append(
+                title,
+                detail,
+                caption,
+                images,
+                editButton,
+                deleteButton
+              );
+
+              section.append(item);
+            });
+
+            entryList.append(section);
+          });
+
+        } catch (error) {
+          entryList.textContent =
+            "Could not load entries: " +
+            (error.message || String(error));
+        }
+      }
+
+      async function initialize() {
+        const categoriesLoaded = await loadCategories();
+
+        if (categoriesLoaded) {
+          await loadEntries();
+        } else {
+          entryList.textContent =
+            "Create or load your categories before managing entries.";
+        }
+      }
+
+      initialize();
+    </script>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f8f7f2;
+        color: #383c32;
+        font-family: Arial, sans-serif;
+      }
+
+      .container {
+        max-width: 850px;
+        margin: auto;
+        padding: 45px 25px;
+      }
+
+      .back {
+        color: #829075;
+        text-decoration: none;
+        font-size: 13px;
+        margin-right: 20px;
+      }
+
+      .category-link {
+        float: right;
+      }
+
+      header {
+        padding: 55px 0 35px;
+      }
+
+      .eyebrow {
+        color: #829075;
+        font-size: 11px;
+        letter-spacing: 2px;
+      }
+
+      h1, h2 {
+        font-family: Georgia, serif;
+        font-weight: normal;
+      }
+
+      h1 {
+        font-size: 42px;
+        margin: 12px 0;
+      }
+
+      header > p:last-child,
+      .hint,
+      .section-heading p {
+        color: #77796f;
+        font-size: 14px;
+      }
+
+      .editor, .saved {
+        background: white;
+        border: 1px solid #e8e7df;
+        padding: 35px;
+        margin-bottom: 25px;
+      }
+
+      h2 {
+        font-size: 27px;
+        margin-top: 0;
+      }
+
+      label {
+        display: block;
+        font-size: 13px;
+        margin: 22px 0 8px;
+      }
+
+      input, textarea, select {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #deded5;
+        background: #fcfcfa;
+        color: #383c32;
+        font: 14px Arial, sans-serif;
+      }
+
+      select {
+        cursor: pointer;
+      }
+
+      textarea {
+        resize: vertical;
+        line-height: 1.6;
+      }
+
+      input:focus, textarea:focus, select:focus {
+        outline: 1px solid #829075;
+        border-color: #829075;
+      }
+
+      .hint a {
+        color: #68775e;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 25px;
+      }
+
+      button {
+        padding: 13px 22px;
+        border: 1px solid #829075;
+        background: #829075;
+        color: white;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      button.secondary {
+        background: white;
+        color: #59644f;
+      }
+
+      #message {
+        font-size: 13px;
+        color: #59644f;
+        line-height: 1.5;
+      }
+
+      .topic-group {
+        margin-top: 30px;
+      }
+
+      .topic-group h3 {
+        font: normal 23px Georgia, serif;
+        border-bottom: 1px solid #e8e7df;
+        padding-bottom: 12px;
+      }
+
+      .entry-item {
+        padding: 18px 0;
+        border-bottom: 1px solid #e8e7df;
+      }
+
+      .entry-item h4 {
+        font: normal 18px Georgia, serif;
+        margin: 0 0 8px;
+      }
+
+      .entry-item p {
+        color: #77796f;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .entry-images {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 12px 0;
+      }
+
+      .entry-images img {
+        width: 110px;
+        height: 110px;
+        object-fit: cover;
+        border-radius: 3px;
+      }
+
+      .entry-item button {
+        margin: 8px 8px 0 0;
+      }
+
+      .entry-item button.delete {
+        background: white;
+        border-color: #b66c60;
+        color: #a45246;
+      }
+
+      footer {
+        margin-top: 65px;
+        text-align: center;
+        color: #929488;
+        font-size: 10px;
+        letter-spacing: 1px;
+      }
+
+      @media (max-width: 600px) {
+        .editor, .saved {
+          padding: 22px;
+        }
+
+        h1 {
+          font-size: 34px;
+        }
+
+        .actions {
+          flex-wrap: wrap;
+        }
+
+        .category-link {
+          float: none;
+        }
+      }
+    </style>
+  </body>
+</html>

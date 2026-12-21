@@ -1,274 +1,230 @@
 
 ---
-const entries = [
-  {
-    title: "First Attempts",
-    date: "December 2026",
-    pattern: "Heart",
-    description: "Getting comfortable with milk texture and pouring.",
-    image: "https://images.unsplash.com/photo-1534778101976-62847782c213?w=1000",
-    slug: "first-attempts"
-  },
-  {
-    title: "Learning the Rosetta",
-    date: "Coming soon",
-    pattern: "Rosetta",
-    description: "Working towards more consistent leaf patterns.",
-    image: "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=1000",
-    slug: "rosetta"
-  }
-];
+import { supabase } from "../../lib/supabase.js";
+
+const { data: categories, error } = await supabase
+  .from("latte_art_categories")
+  .select("id, title, slug, caption, cover_image, display_order")
+  .order("display_order", { ascending: true })
+  .order("created_at", { ascending: true });
 ---
 
-<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width" />
-  <title>Latte Art | Anna's Little Drink Hub</title>
-</head>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Latte Art Journal | Anna's Little Drink Hub</title>
+    <meta
+      name="description"
+      content="A collection of latte art experiments, practice, and little discoveries."
+    />
+  </head>
 
-<body>
-  <header>
-    <a class="logo" href="/">Anna's Little Drink Hub<span>.</span></a>
-    <nav>
-      <a href="/recipes">Recipes</a>
-      <a href="/latte-art">Latte Art</a>
-      <a href="/cafes">Café Hopping</a>
-    </nav>
-  </header>
+  <body>
+    <main class="container">
+      <a href="/" class="back">← Back home</a>
 
-  <main>
-    <a class="back" href="/">← Back to home</a>
+      <header>
+        <p class="eyebrow">THE ART OF THE POUR</p>
+        <h1>Latte art journal.</h1>
+        <p class="intro">
+          A little collection of experiments, imperfect pours,
+          and things learned along the way.
+        </p>
+      </header>
 
-    <section class="intro">
-      <p class="eyebrow">COLLECTION 02 · PRACTICE JOURNAL</p>
-      <h1>Latte Art Journal.</h1>
-      <p class="subtitle">
-        Learning, pouring, and experimenting — one cup at a time.
-      </p>
-    </section>
+      {error ? (
+        <p class="status">
+          Could not load categories: {error.message}
+        </p>
+      ) : categories && categories.length > 0 ? (
+        <section class="category-grid">
+          {categories.map((category) => (
+            <a
+              class="category-card"
+              href={`/latte-art/${category.slug}`}
+            >
+              <div class="cover">
+                {category.cover_image ? (
+                  <img
+                    src={category.cover_image}
+                    alt={category.title}
+                  />
+                ) : (
+                  <div class="placeholder">
+                    <span>LATTE ART JOURNAL</span>
+                  </div>
+                )}
+              </div>
 
-    <section class="journal-heading">
-      <h2>Practice Entries</h2>
-      <span>{entries.length} entries</span>
-    </section>
+              <div class="card-text">
+                <h2>{category.title}</h2>
+                {category.caption && (
+                  <p>{category.caption}</p>
+                )}
+                <span class="explore">EXPLORE CHAPTER →</span>
+              </div>
+            </a>
+          ))}
+        </section>
+      ) : (
+        <p class="status">
+          No categories yet. Check back soon!
+        </p>
+      )}
 
-    <section class="entries">
-      {entries.map((entry) => (
-        <a class="entry-card" href={`/latte-art/${entry.slug}`}>
-          <div class="image-container">
-            <img src={entry.image} alt={entry.title} />
-          </div>
-          <div class="entry-info">
-            <p class="date">{entry.date} · {entry.pattern}</p>
-            <h3>{entry.title}</h3>
-            <p class="description">{entry.description}</p>
-            <span class="view">View entry ↗</span>
-          </div>
-        </a>
-      ))}
-    </section>
-
-    <p class="note">
-      A little archive of progress, experiments, and imperfect pours.
-    </p>
-  </main>
-
-  <footer>
-    ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026
-  </footer>
-</body>
+      <footer>
+        ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY
+      </footer>
+    </main>
+  </body>
 </html>
 
 <style>
-  :global(*) {
+  * {
     box-sizing: border-box;
   }
 
-  :global(body) {
+  body {
     margin: 0;
     background: #f8f7f2;
     color: #383c32;
     font-family: Arial, sans-serif;
   }
 
-  header {
-    padding: 25px 7%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid #e8e6dd;
+  .container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 45px 35px;
   }
 
-  .logo {
-    font-family: Georgia, serif;
-    font-size: 21px;
-    color: #424a3b;
-    text-decoration: none;
-  }
-
-  .logo span { color: #879477; }
-
-  nav { display: flex; gap: 30px; }
-
-  nav a {
-    color: #626657;
+  .back {
+    color: #829075;
     text-decoration: none;
     font-size: 13px;
   }
 
-  nav a:hover { color: #879477; }
-
-  main {
-    max-width: 1100px;
-    margin: auto;
-    padding: 35px 7% 90px;
-  }
-
-  .back {
-    font-size: 12px;
-    color: #829075;
-    text-decoration: none;
-  }
-
-  .intro {
-    padding: 50px 0 55px;
-    max-width: 650px;
+  header {
+    max-width: 620px;
+    padding: 65px 0 48px;
   }
 
   .eyebrow {
-    font-size: 10px;
-    letter-spacing: 2px;
     color: #829075;
-    font-weight: 600;
+    font-size: 10px;
+    letter-spacing: 2.5px;
   }
 
-  h1, h2, h3 {
+  h1, h2 {
     font-family: Georgia, serif;
-    font-weight: 400;
+    font-weight: normal;
   }
 
   h1 {
-    font-size: clamp(38px, 5vw, 54px);
-    margin: 18px 0;
+    font-size: clamp(38px, 6vw, 54px);
+    margin: 14px 0;
   }
 
-  .subtitle {
-    font-size: 14px;
+  .intro {
+    color: #77796f;
+    font-size: 15px;
     line-height: 1.8;
-    color: #77786e;
   }
 
-  .journal-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid #e8e6dd;
-    padding-bottom: 15px;
-    margin-bottom: 30px;
-  }
-
-  .journal-heading h2 {
-    font-size: 25px;
-    margin: 0;
-  }
-
-  .journal-heading span {
-    font-size: 11px;
-    color: #929287;
-  }
-
-  .entries {
+  .category-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 35px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 42px 30px;
   }
 
-  .entry-card {
+  .category-card {
+    display: block;
     color: inherit;
     text-decoration: none;
   }
 
-  .image-container {
+  .cover {
+    width: 100%;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
+    background: #eae9df;
   }
 
-  .image-container img {
+  .cover img {
     width: 100%;
-    height: 300px;
+    height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform .4s ease;
+    transition: transform 0.5s ease;
   }
 
-  .entry-card:hover img {
-    transform: scale(1.00);
+  .category-card:hover .cover img {
+    transform: scale(1.035);
   }
 
-  .entry-info { padding-top: 12px; }
-
-  .date {
-    font-size: 10px;
+  .placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e8e8dc;
     color: #829075;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-  }
-
-  h3 {
-    font-size: 24px;
-    margin: 10px 0;
-  }
-
-  .description {
-    font-size: 12px;
-    color: #77786e;
-    line-height: 1.7;
-  }
-
-  .view {
-    display: inline-block;
-    margin-top: 10px;
-    font-size: 11px;
-    color: #829075;
-  }
-
-  .note {
-    margin-top: 65px;
-    text-align: center;
-    color: #929287;
     font-family: Georgia, serif;
-    font-style: italic;
-    font-size: 14px;
+    letter-spacing: 2px;
+    font-size: 12px;
   }
 
-  footer {
-    text-align: center;
-    padding: 30px;
-    border-top: 1px solid #e8e6dd;
-    color: #929287;
-    font-size: 10px;
+  .card-text {
+    padding: 17px 2px 0;
+  }
+
+  .card-text h2 {
+    font-size: 25px;
+    margin: 0 0 9px;
+  }
+
+  .card-text p {
+    color: #77796f;
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 0 0 14px;
+  }
+
+  .explore {
+    color: #829075;
+    font-size: 9px;
     letter-spacing: 1.5px;
   }
 
-  @media (max-width: 750px) {
+  .status {
+    color: #77796f;
+    font-size: 14px;
+    padding: 30px 0;
+  }
+
+  footer {
+    margin-top: 90px;
+    padding: 25px 0;
+    border-top: 1px solid #e8e7df;
+    text-align: center;
+    color: #929488;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+  }
+
+  @media (max-width: 650px) {
+    .container {
+      padding: 30px 22px;
+    }
+
     header {
-      flex-direction: column;
-      gap: 20px;
+      padding: 50px 0 35px;
     }
 
-    nav {
-      gap: 18px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .entries {
+    .category-grid {
       grid-template-columns: 1fr;
-    }
-
-    .image-container img {
-      height: 280px;
+      gap: 35px;
     }
   }
 </style>

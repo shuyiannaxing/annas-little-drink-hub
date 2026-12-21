@@ -1,0 +1,686 @@
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Manage Cafés | Anna's Little Drink Hub</title>
+</head>
+
+<body>
+  <main class="container">
+    <a href="/admin/dashboard" class="back">← Dashboard</a>
+
+    <header>
+      <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+      <h1>Café collection.</h1>
+      <p>Keep track of the places you've visited and the moments worth remembering.</p>
+    </header>
+
+    <section class="editor">
+      <div class="section-heading">
+        <h2 id="form-heading">Add a new café</h2>
+        <p>Start documenting a new visit.</p>
+      </div>
+
+      <form id="cafe-form">
+        <label for="name">Café name *</label>
+        <input id="name" required placeholder="e.g. Example Café" />
+
+        <label for="slug">URL slug *</label>
+        <input id="slug" required placeholder="example-cafe" />
+
+        <label for="location">Location</label>
+        <input id="location" placeholder="Cambridge, MA" />
+
+        <label for="visit-date">Visit date</label>
+        <input id="visit-date" type="date" />
+
+        <label for="caption">Short caption</label>
+        <textarea id="caption" rows="2"
+          placeholder="A little afternoon escape..."></textarea>
+
+        <label for="description">Café description</label>
+        <textarea id="description" rows="8"
+          placeholder="Write about the atmosphere, drinks, service, and your experience..."></textarea>
+
+        <label for="cover-image">Cover image URL</label>
+        <input id="cover-image" type="url"
+          placeholder="https://..." />
+
+        <div class="actions">
+          <button type="submit" id="save-button">Save café</button>
+          <button type="button" id="clear-button" class="secondary">
+            Clear form
+          </button>
+        </div>
+
+        <p id="message" role="status"></p>
+      </form>
+    </section>
+
+    <section class="saved">
+      <h2>Saved cafés</h2>
+      <p class="hint">Select a café to edit its details or manage its photos.</p>
+      <div id="cafe-list">
+        <p>Loading cafés...</p>
+      </div>
+    </section>
+
+    <section class="editor" id="photo-editor" hidden>
+      <div class="section-heading">
+        <p class="eyebrow">PHOTO COLLECTION</p>
+        <h2 id="photo-heading">Manage photos</h2>
+        <p>Add photographs and captions to this café's journal.</p>
+      </div>
+
+      <form id="photo-form">
+        <label for="photo-url">Image URL *</label>
+        <input id="photo-url" type="url" required
+          placeholder="https://..." />
+
+        <label for="photo-caption">Photo caption</label>
+        <textarea id="photo-caption" rows="2"
+          placeholder="A little detail worth remembering..."></textarea>
+
+        <label for="photo-order">Display order</label>
+        <input id="photo-order" type="number" min="0" value="0" />
+
+        <button type="submit" id="photo-save-button">
+          Add photograph
+        </button>
+
+        <p id="photo-message" role="status"></p>
+      </form>
+
+      <div id="photo-list" class="photo-list">
+        <p>No photographs yet.</p>
+      </div>
+    </section>
+
+    <footer>
+      ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026
+    </footer>
+  </main>
+
+  <script>
+    import { supabase } from "../../lib/supabase.js";
+
+    const form = document.querySelector("#cafe-form");
+    const saveButton = document.querySelector("#save-button");
+    const clearButton = document.querySelector("#clear-button");
+    const message = document.querySelector("#message");
+    const heading = document.querySelector("#form-heading");
+    const cafeList = document.querySelector("#cafe-list");
+
+    const photoEditor = document.querySelector("#photo-editor");
+    const photoForm = document.querySelector("#photo-form");
+    const photoList = document.querySelector("#photo-list");
+    const photoHeading = document.querySelector("#photo-heading");
+    const photoMessage = document.querySelector("#photo-message");
+
+    let editingId = null;
+    let selectedCafeId = null;
+
+    function getValue(id) {
+      const field = document.getElementById(id);
+      return field?.value.trim() || "";
+    }
+
+    function setValue(id, value) {
+      const field = document.getElementById(id);
+      if (field) field.value = value || "";
+    }
+
+    // Automatically generate the URL slug from the café name.
+    const nameInput = document.querySelector("#name");
+    const slugInput = document.querySelector("#slug");
+
+    nameInput.addEventListener("input", () => {
+      if (!editingId) {
+        slugInput.value = nameInput.value
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+      }
+    });
+
+    // Reset the café editor.
+    function resetForm() {
+      form.reset();
+      editingId = null;
+
+      saveButton.textContent = "Save café";
+      heading.textContent = "Add a new café";
+      message.textContent = "";
+    }
+
+    clearButton.addEventListener("click", resetForm);
+
+    // Save or update a café.
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const cafe = {
+        name: getValue("name"),
+        slug: getValue("slug"),
+        location: getValue("location") || null,
+        visit_date: getValue("visit-date") || null,
+        caption: getValue("caption") || null,
+        description: getValue("description") || null,
+        cover_image: getValue("cover-image") || null,
+        updated_at: new Date().toISOString(),
+      };
+
+      if (!cafe.name || !cafe.slug) {
+        message.textContent = "Please enter a café name and slug.";
+        return;
+      }
+
+      saveButton.disabled = true;
+      saveButton.textContent = editingId ? "Updating..." : "Saving...";
+      message.textContent = "";
+
+      try {
+        let result;
+
+        if (editingId) {
+          result = await supabase
+            .from("cafes")
+            .update(cafe)
+            .eq("id", editingId);
+        } else {
+          result = await supabase
+            .from("cafes")
+            .insert(cafe);
+        }
+
+        if (result.error) throw result.error;
+
+        message.textContent = editingId
+          ? "Café updated successfully!"
+          : "Café saved successfully!";
+
+        resetForm();
+        await loadCafes();
+
+      } catch (error) {
+        message.textContent = error.message || String(error);
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = "Save café";
+      }
+    });
+
+    // Load all cafés.
+    async function loadCafes() {
+      cafeList.textContent = "Loading cafés...";
+
+      try {
+        const { data, error } = await supabase
+          .from("cafes")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          cafeList.textContent =
+            "No cafés yet. Add your first visit above!";
+          return;
+        }
+
+        cafeList.replaceChildren();
+
+        data.forEach((cafe) => {
+          const item = document.createElement("article");
+          item.className = "cafe-item";
+
+          const title = document.createElement("h3");
+          title.textContent = cafe.name;
+
+          const detail = document.createElement("p");
+          detail.textContent =
+            `${cafe.location || "No location"} · /cafes/view?slug=${cafe.slug}`;
+
+          const editButton = document.createElement("button");
+          editButton.textContent = "Edit details";
+          editButton.className = "secondary";
+
+          editButton.addEventListener("click", () => {
+            editingId = cafe.id;
+
+            setValue("name", cafe.name);
+            setValue("slug", cafe.slug);
+            setValue("location", cafe.location);
+            setValue("visit-date", cafe.visit_date);
+            setValue("caption", cafe.caption);
+            setValue("description", cafe.description);
+            setValue("cover-image", cafe.cover_image);
+
+            heading.textContent = "Edit café";
+            saveButton.textContent = "Update café";
+            message.textContent = `Editing: ${cafe.name}`;
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+
+          const photosButton = document.createElement("button");
+          photosButton.textContent = "Manage photos";
+          photosButton.className = "secondary";
+
+          photosButton.addEventListener("click", () => {
+            selectedCafeId = cafe.id;
+
+            photoHeading.textContent = `Photos · ${cafe.name}`;
+            photoEditor.hidden = false;
+            photoMessage.textContent = "";
+            photoForm.reset();
+            setValue("photo-order", "0");
+
+            loadPhotos();
+
+            photoEditor.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+          });
+
+          const deleteButton = document.createElement("button");
+          deleteButton.textContent = "Delete";
+          deleteButton.className = "delete";
+
+          deleteButton.addEventListener("click", async () => {
+            if (!window.confirm(
+              `Delete "${cafe.name}" and all its photo records?`
+            )) return;
+
+            const { error } = await supabase
+              .from("cafes")
+              .delete()
+              .eq("id", cafe.id);
+
+            if (error) {
+              message.textContent = error.message;
+              return;
+            }
+
+            message.textContent = "Café deleted.";
+
+            if (editingId === cafe.id) resetForm();
+
+            if (selectedCafeId === cafe.id) {
+              selectedCafeId = null;
+              photoEditor.hidden = true;
+            }
+
+            await loadCafes();
+          });
+
+          item.append(
+            title,
+            detail,
+            editButton,
+            photosButton,
+            deleteButton
+          );
+
+          cafeList.append(item);
+        });
+
+      } catch (error) {
+        cafeList.textContent =
+          "Could not load cafés: " + error.message;
+      }
+    }
+
+    // Add a photograph to the selected café.
+    photoForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!selectedCafeId) return;
+
+      const photo = {
+        cafe_id: selectedCafeId,
+        image_url: getValue("photo-url"),
+        caption: getValue("photo-caption") || null,
+        display_order: Number(getValue("photo-order")) || 0,
+      };
+
+      const photoSaveButton =
+        document.querySelector("#photo-save-button");
+
+      photoSaveButton.disabled = true;
+      photoSaveButton.textContent = "Adding...";
+
+      try {
+        const { error } = await supabase
+          .from("cafe_photos")
+          .insert(photo);
+
+        if (error) throw error;
+
+        photoMessage.textContent = "Photograph added!";
+        photoForm.reset();
+        setValue("photo-order", "0");
+
+        await loadPhotos();
+
+      } catch (error) {
+        photoMessage.textContent =
+          error.message || String(error);
+      } finally {
+        photoSaveButton.disabled = false;
+        photoSaveButton.textContent = "Add photograph";
+      }
+    });
+
+    // Load photographs for the selected café.
+    async function loadPhotos() {
+      if (!selectedCafeId) return;
+
+      photoList.textContent = "Loading photographs...";
+
+      try {
+        const { data, error } = await supabase
+          .from("cafe_photos")
+          .select("*")
+          .eq("cafe_id", selectedCafeId)
+          .order("display_order", { ascending: true });
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          photoList.textContent =
+            "No photographs yet. Add your first one above!";
+          return;
+        }
+
+        photoList.replaceChildren();
+
+        data.forEach((photo) => {
+          const item = document.createElement("article");
+          item.className = "photo-item";
+
+          const img = document.createElement("img");
+          img.src = photo.image_url;
+          img.alt = photo.caption || "Café photograph";
+
+          const info = document.createElement("div");
+          info.className = "photo-details";
+
+          const caption = document.createElement("p");
+          caption.textContent =
+            photo.caption || "No caption";
+
+          const order = document.createElement("p");
+          order.textContent = `Display order: ${photo.display_order}`;
+
+          const editButton = document.createElement("button");
+          editButton.textContent = "Edit caption";
+          editButton.className = "secondary";
+
+          editButton.addEventListener("click", async () => {
+            const updatedCaption = window.prompt(
+              "Edit photo caption:",
+              photo.caption || ""
+            );
+
+            if (updatedCaption === null) return;
+
+            const updatedOrder = window.prompt(
+              "Display order:",
+              String(photo.display_order)
+            );
+
+            if (updatedOrder === null) return;
+
+            const { error } = await supabase
+              .from("cafe_photos")
+              .update({
+                caption: updatedCaption.trim() || null,
+                display_order: Math.max(
+                  0,
+                  Number(updatedOrder) || 0
+                ),
+              })
+              .eq("id", photo.id);
+
+            if (error) {
+              photoMessage.textContent = error.message;
+            } else {
+              photoMessage.textContent = "Photo updated!";
+              await loadPhotos();
+            }
+          });
+
+          const deleteButton = document.createElement("button");
+          deleteButton.textContent = "Delete photo";
+          deleteButton.className = "delete";
+
+          deleteButton.addEventListener("click", async () => {
+            if (!window.confirm("Delete this photograph?")) return;
+
+            const { error } = await supabase
+              .from("cafe_photos")
+              .delete()
+              .eq("id", photo.id);
+
+            if (error) {
+              photoMessage.textContent = error.message;
+            } else {
+              photoMessage.textContent = "Photograph deleted.";
+              await loadPhotos();
+            }
+          });
+
+          info.append(caption, order, editButton, deleteButton);
+          item.append(img, info);
+          photoList.append(item);
+        });
+
+      } catch (error) {
+        photoList.textContent =
+          "Could not load photographs: " + error.message;
+      }
+    }
+
+    loadCafes();
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #f8f7f2;
+      color: #383c32;
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 850px;
+      margin: auto;
+      padding: 45px 25px;
+    }
+
+    .back {
+      color: #829075;
+      text-decoration: none;
+      font-size: 13px;
+    }
+
+    header {
+      padding: 55px 0 35px;
+    }
+
+    .eyebrow {
+      color: #829075;
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+
+    h1, h2 {
+      font-family: Georgia, serif;
+      font-weight: normal;
+    }
+
+    h1 {
+      font-size: 42px;
+      margin: 12px 0;
+    }
+
+    header > p:last-child,
+    .hint,
+    .section-heading > p {
+      color: #77796f;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .editor, .saved {
+      background: white;
+      border: 1px solid #e8e7df;
+      padding: 35px;
+      margin-bottom: 25px;
+    }
+
+    h2 {
+      font-size: 27px;
+      margin-top: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      margin: 22px 0 8px;
+    }
+
+    input, textarea {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #deded5;
+      background: #fcfcfa;
+      color: #383c32;
+      font: 14px Arial, sans-serif;
+    }
+
+    textarea {
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 25px;
+    }
+
+    button {
+      padding: 11px 17px;
+      margin: 5px 7px 5px 0;
+      border: 1px solid #829075;
+      background: #829075;
+      color: white;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    button.secondary {
+      background: white;
+      color: #59644f;
+    }
+
+    button.delete {
+      background: white;
+      border-color: #b66c60;
+      color: #a45246;
+    }
+
+    #message, #photo-message {
+      font-size: 13px;
+      color: #59644f;
+      line-height: 1.6;
+    }
+
+    .cafe-item {
+      padding: 18px 0;
+      border-bottom: 1px solid #e8e7df;
+    }
+
+    .cafe-item h3 {
+      font: normal 21px Georgia, serif;
+      margin: 0 0 6px;
+    }
+
+    .cafe-item p {
+      color: #77796f;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .photo-list {
+      margin-top: 30px;
+    }
+
+    .photo-item {
+      display: grid;
+      grid-template-columns: 145px 1fr;
+      gap: 20px;
+      padding: 20px 0;
+      border-top: 1px solid #e8e7df;
+    }
+
+    .photo-item img {
+      width: 145px;
+      height: 115px;
+      object-fit: cover;
+      background: #e8e8dc;
+    }
+
+    .photo-details p {
+      font-size: 12px;
+      color: #77796f;
+    }
+
+    footer {
+      margin-top: 65px;
+      text-align: center;
+      color: #929488;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+      .editor, .saved {
+        padding: 22px;
+      }
+
+      h1 {
+        font-size: 34px;
+      }
+
+      .photo-item {
+        grid-template-columns: 1fr;
+      }
+
+      .photo-item img {
+        width: 100%;
+        height: 200px;
+      }
+    }
+  </style>
+</body>
+</html>

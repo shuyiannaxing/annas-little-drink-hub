@@ -1,0 +1,398 @@
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Café Journal | Anna's Little Drink Hub</title>
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="logo" href="/">Anna's Little Drink Hub</a>
+    <nav>
+      <a href="/recipes">Recipes</a>
+      <a href="/latte-art">Latte Art</a>
+      <a href="/cafes" class="active">Café Hopping</a>
+    </nav>
+  </header>
+
+  <main>
+    <a href="/cafes" class="back-link">← Back to café collection</a>
+
+    <div id="loading" class="message">Opening café journal...</div>
+    <div id="error" class="message" hidden></div>
+
+    <article id="journal" hidden>
+      <section class="hero">
+        <img id="cover" alt="" />
+      </section>
+
+      <section class="journal-header">
+        <p class="eyebrow">A PLACE TO REMEMBER</p>
+        <h1 id="cafe-name"></h1>
+        <div class="metadata">
+          <span id="cafe-location"></span>
+          <span id="cafe-date"></span>
+        </div>
+        <p id="cafe-caption" class="caption"></p>
+      </section>
+
+      <section id="description-section" class="description-section" hidden>
+        <p class="eyebrow">THE EXPERIENCE</p>
+        <div id="cafe-description" class="description"></div>
+      </section>
+
+      <section id="gallery-section" class="gallery-section" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">LITTLE DETAILS</p>
+            <h2>Through the lens.</h2>
+          </div>
+        </div>
+
+        <div id="photo-gallery" class="photo-gallery"></div>
+      </section>
+
+      <div class="return-link">
+        <a href="/cafes">← Back to all cafés</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    ANNA'S LITTLE DRINK HUB · MADE WITH CURIOSITY · 2026
+  </footer>
+</body>
+</html>
+
+<script>
+  import { supabase } from "../../lib/supabase.js";
+
+  const loading = document.getElementById("loading");
+  const error = document.getElementById("error");
+  const journal = document.getElementById("journal");
+
+  const setText = (id, value) => {
+    const element = document.getElementById(id);
+    element.textContent = value || "";
+    element.hidden = !value;
+  };
+
+  async function loadCafe() {
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get("slug");
+
+    if (!slug) {
+      throw new Error("No café was specified.");
+    }
+
+    const { data: cafe, error: cafeError } = await supabase
+      .from("cafes")
+      .select("*")
+      .eq("slug", slug)
+      .single();
+
+    if (cafeError) throw cafeError;
+    if (!cafe) throw new Error("This café could not be found.");
+
+    document.title = `${cafe.name} | Café Journal`;
+
+    setText("cafe-name", cafe.name);
+    setText("cafe-location", cafe.location);
+
+    if (cafe.visit_date) {
+      const date = new Date(`${cafe.visit_date}T12:00:00`);
+      setText(
+        "cafe-date",
+        date.toLocaleDateString("en-US", {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        })
+      );
+    }
+
+    setText("cafe-caption", cafe.caption);
+
+    const cover = document.getElementById("cover");
+    if (cafe.cover_image) {
+      cover.src = cafe.cover_image;
+      cover.alt = cafe.name;
+    } else {
+      cover.hidden = true;
+      cover.parentElement.classList.add("no-cover");
+    }
+
+    if (cafe.description) {
+      document.getElementById("description-section").hidden = false;
+      document.getElementById("cafe-description").textContent =
+        cafe.description;
+    }
+
+    const { data: photos, error: photoError } = await supabase
+      .from("cafe_photos")
+      .select("*")
+      .eq("cafe_id", cafe.id)
+      .order("display_order", { ascending: true });
+
+    if (photoError) throw photoError;
+
+    if (photos && photos.length > 0) {
+      const gallery = document.getElementById("photo-gallery");
+
+      photos.forEach((photo) => {
+        const figure = document.createElement("figure");
+        const img = document.createElement("img");
+
+        img.src = photo.image_url;
+        img.alt = photo.caption || cafe.name;
+        img.loading = "lazy";
+
+        figure.appendChild(img);
+
+        if (photo.caption) {
+          const caption = document.createElement("figcaption");
+          caption.textContent = photo.caption;
+          figure.appendChild(caption);
+        }
+
+        gallery.appendChild(figure);
+      });
+
+      document.getElementById("gallery-section").hidden = false;
+    }
+
+    loading.hidden = true;
+    journal.hidden = false;
+  }
+
+  loadCafe().catch((err) => {
+    console.error("Error loading café:", err);
+    loading.hidden = true;
+    error.textContent =
+      err.message || "Something went wrong loading this café.";
+    error.hidden = false;
+  });
+</script>
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: #f8f7f2;
+    color: #383c32;
+    font-family: Arial, sans-serif;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .site-header {
+    padding: 28px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e8e6dd;
+  }
+
+  .logo {
+    font-family: Georgia, serif;
+    font-size: 21px;
+  }
+
+  nav {
+    display: flex;
+    gap: 30px;
+    font-size: 13px;
+  }
+
+  nav a {
+    color: #77796f;
+  }
+
+  nav a:hover,
+  nav .active {
+    color: #829075;
+  }
+
+  main {
+    max-width: 1000px;
+    margin: auto;
+    padding: 45px 6% 90px;
+  }
+
+  .back-link {
+    color: #829075;
+    font-size: 13px;
+  }
+
+  .message {
+    padding: 100px 0;
+    text-align: center;
+    color: #77796f;
+    line-height: 1.8;
+  }
+
+  .hero {
+    margin-top: 45px;
+    width: 100%;
+    height: 430px;
+    overflow: hidden;
+    background: #e8e8dc;
+  }
+
+  .hero img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .hero.no-cover {
+    height: 180px;
+    background: #e8ecdf;
+  }
+
+  .journal-header {
+    max-width: 680px;
+    margin: 55px auto 65px;
+    text-align: center;
+  }
+
+  .eyebrow {
+    color: #879477;
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+
+  h1, h2 {
+    font-family: Georgia, serif;
+    font-weight: normal;
+  }
+
+  h1 {
+    font-size: 46px;
+    margin: 0 0 18px;
+  }
+
+  .metadata {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    color: #929387;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+  }
+
+  .caption {
+    color: #77796f;
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size: 17px;
+    line-height: 1.8;
+    margin-top: 25px;
+  }
+
+  .description-section {
+    max-width: 680px;
+    margin: 0 auto 75px;
+    padding-top: 35px;
+    border-top: 1px solid #e5e3da;
+  }
+
+  .description {
+    color: #64675d;
+    font-size: 14px;
+    line-height: 2;
+    white-space: pre-wrap;
+  }
+
+  .gallery-section {
+    margin-bottom: 75px;
+  }
+
+  .section-heading {
+    margin-bottom: 30px;
+  }
+
+  h2 {
+    font-size: 30px;
+    margin: 0;
+  }
+
+  .photo-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 35px 22px;
+  }
+
+  .photo-gallery figure {
+    margin: 0;
+  }
+
+  .photo-gallery img {
+    width: 100%;
+    display: block;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: #e8e8dc;
+  }
+
+  .photo-gallery figcaption {
+    color: #77796f;
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size: 13px;
+    margin-top: 12px;
+  }
+
+  .return-link {
+    text-align: center;
+    padding-top: 35px;
+    border-top: 1px solid #e5e3da;
+    color: #829075;
+    font-size: 12px;
+  }
+
+  footer {
+    text-align: center;
+    padding: 35px;
+    border-top: 1px solid #e8e6dd;
+    color: #99998f;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  @media (max-width: 750px) {
+    .site-header {
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    nav {
+      gap: 15px;
+    }
+
+    .hero {
+      height: 280px;
+    }
+
+    h1 {
+      font-size: 36px;
+    }
+
+    .photo-gallery {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
