@@ -1,29 +1,19 @@
+
 ---
 import { recipes } from "../../data/recipes.js";
 
 export async function getStaticPaths() {
-  const { data: categories, error } = await supabase
-    .from("latte_art_categories")
-    .select("id, title, slug");
-
-  console.log("CATEGORIES FOUND BY ASTRO:", categories);
-  console.log("CATEGORY QUERY ERROR:", error);
-
-  if (error) {
-    throw new Error(`Could not load latte art categories: ${error.message}`);
-  }
-
-  return (categories || []).map((category) => {
-    console.log("GENERATING ROUTE:", category.slug);
-
-    return {
-      params: { slug: category.slug },
-    };
-  });
+  return recipes.map((recipe) => ({
+    params: { slug: recipe.slug },
+  }));
 }
 
 const { slug } = Astro.params;
 const recipe = recipes.find((item) => item.slug === slug);
+
+if (!recipe) {
+  throw new Error(`Recipe not found: ${slug}`);
+}
 ---
 
 <html lang="en">
